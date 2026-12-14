@@ -1,0 +1,6 @@
+*
+!.gitignore
+!guide/
+!guide/shots/
+!guide/shots/*.png
+!Panduan_Penggunaan_Aplikasi_Jurnal_Mengajar_Publik.pdf
