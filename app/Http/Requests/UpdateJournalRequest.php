@@ -38,4 +38,30 @@ class UpdateJournalRequest extends FormRequest
             'attendances.*' => ['nullable', Rule::in(['H', 'S', 'I', 'A'])],
         ];
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'week_number' => 'Minggu Ke-',
+            'meeting_number' => 'Pertemuan Ke-',
+            'start_period' => 'Jam Mulai',
+            'end_period' => 'Jam Selesai',
+            'topic' => 'Materi Pokok',
+            'learning_activities' => 'Kegiatan Pembelajaran',
+            'photo' => 'Foto Dokumentasi',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'end_period.gte' => 'Jam Selesai (jam pelajaran terakhir) tidak boleh lebih kecil dari Jam Mulai (minimal jam ke-:value).',
+        ];
+    }
 }

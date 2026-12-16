@@ -98,13 +98,24 @@
                                 <label class="form-label fw-semibold">Pertemuan Ke-</label>
                                 <input type="number" name="meeting_number" id="meetingNumberInput" min="1" max="200" class="form-control" value="{{ old('meeting_number', $suggestedMeetingNumber) }}" placeholder="1">
                             </div>
+                            @php
+                                $defaultStartPeriod = max(1, (int) old('start_period', $schedule?->start_period ?? 1));
+                                $defaultEndPeriod = max($defaultStartPeriod, (int) old('end_period', $schedule?->end_period ?? max($defaultStartPeriod, 2)));
+                            @endphp
                             <div class="col-6 col-md-2">
                                 <label class="form-label fw-semibold">Jam Mulai <span class="text-danger">*</span></label>
-                                <input type="number" name="start_period" id="startPeriodInput" min="1" max="20" class="form-control" value="{{ old('start_period', $schedule?->start_period ?? 1) }}" required>
+                                <input type="number" name="start_period" id="startPeriodInput" min="1" max="20" class="form-control" value="{{ $defaultStartPeriod }}" required>
                             </div>
                             <div class="col-6 col-md-2">
                                 <label class="form-label fw-semibold">Jam Selesai <span class="text-danger">*</span></label>
-                                <input type="number" name="end_period" id="endPeriodInput" min="1" max="20" class="form-control" value="{{ old('end_period', $schedule?->end_period ?? 2) }}" required>
+                                <input type="number" name="end_period" id="endPeriodInput" min="{{ $defaultStartPeriod }}" max="20" class="form-control" value="{{ $defaultEndPeriod }}" required>
+                            </div>
+                            <div class="col-12">
+                                <small class="text-muted">
+                                    <i class="bi bi-clock me-1"></i>
+                                    Rentang jam terpilih: <strong id="periodRangeSummary">Jam ke-{{ $defaultStartPeriod }}{{ $defaultEndPeriod > $defaultStartPeriod ? ' s/d '.$defaultEndPeriod : '' }} ({{ $defaultEndPeriod - $defaultStartPeriod + 1 }} JP)</strong>
+                                    — isi <em>Jam Selesai</em> dengan nomor jam pelajaran terakhir (bukan jumlah durasi).
+                                </small>
                             </div>
                         </div>
                     </div>
@@ -322,6 +333,40 @@ document.addEventListener('DOMContentLoaded', function () {
         subjectSelect.addEventListener('change', refreshSuggestedMeeting);
     }
 
+    const startPeriodInput = document.getElementById('startPeriodInput');
+    const endPeriodInput = document.getElementById('endPeriodInput');
+    const periodRangeSummary = document.getElementById('periodRangeSummary');
+
+    function syncPeriodInputs(clampEnd = true) {
+        if (!startPeriodInput || !endPeriodInput) return;
+
+        let startVal = parseInt(startPeriodInput.value, 10);
+        if (Number.isNaN(startVal) || startVal < 1) {
+            startVal = 1;
+        }
+        endPeriodInput.min = String(startVal);
+
+        let endVal = parseInt(endPeriodInput.value, 10);
+        if (clampEnd && (Number.isNaN(endVal) || endVal < startVal)) {
+            endVal = startVal;
+            endPeriodInput.value = String(endVal);
+        }
+
+        if (periodRangeSummary && !Number.isNaN(endVal) && endVal >= startVal) {
+            const jp = endVal - startVal + 1;
+            const rangeText = endVal > startVal ? `Jam ke-${startVal} s/d ${endVal}` : `Jam ke-${startVal}`;
+            periodRangeSummary.textContent = `${rangeText} (${jp} JP)`;
+        }
+    }
+
+    if (startPeriodInput && endPeriodInput) {
+        startPeriodInput.addEventListener('input', () => syncPeriodInputs(true));
+        startPeriodInput.addEventListener('change', () => syncPeriodInputs(true));
+        endPeriodInput.addEventListener('change', () => syncPeriodInputs(true));
+        endPeriodInput.addEventListener('input', () => syncPeriodInputs(false));
+        syncPeriodInputs(true);
+    }
+
     const subSelect = document.getElementById('substituteScheduleSelect');
     if (subSelect) {
         subSelect.addEventListener('change', function () {
@@ -329,8 +374,9 @@ document.addEventListener('DOMContentLoaded', function () {
             if (opt && opt.value) {
                 classroomSelect.value = opt.dataset.classroom;
                 subjectSelect.value = opt.dataset.subject;
-                document.getElementById('startPeriodInput').value = opt.dataset.start;
-                document.getElementById('endPeriodInput').value = opt.dataset.end;
+                if (startPeriodInput) startPeriodInput.value = opt.dataset.start;
+                if (endPeriodInput) endPeriodInput.value = Math.max(parseInt(opt.dataset.start, 10) || 1, parseInt(opt.dataset.end, 10) || 1);
+                syncPeriodInputs(true);
                 loadStudentsForClassroom(opt.dataset.classroom);
                 refreshSuggestedMeeting();
             }

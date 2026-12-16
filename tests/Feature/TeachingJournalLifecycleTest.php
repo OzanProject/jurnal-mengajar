@@ -188,4 +188,45 @@ class TeachingJournalLifecycleTest extends TestCase
             ->assertOk()
             ->assertExactJson(['next_meeting' => 2]);
     }
+
+    public function test_end_period_validation_shows_indonesian_message_and_create_form_clamps_malformed_schedule(): void
+    {
+        $year = AcademicYear::factory()->active()->create();
+        $teacher = User::factory()->guru()->create();
+        $classroom = Classroom::factory()->create(['academic_year_id' => $year->id]);
+        $subject = Subject::factory()->create();
+
+        // Even if a legacy schedule has end_period < start_period, create view clamps end_period to start_period
+        $schedule = TeachingSchedule::factory()->create([
+            'academic_year_id' => $year->id,
+            'teacher_id' => $teacher->id,
+            'classroom_id' => $classroom->id,
+            'subject_id' => $subject->id,
+            'day_of_week' => 1,
+            'start_period' => 3,
+            'end_period' => 2,
+        ]);
+
+        $this->actingAs($teacher)
+            ->get(route('guru.journals.create', ['schedule_id' => $schedule->id]))
+            ->assertOk()
+            ->assertSee('id="endPeriodInput" min="3" max="20" class="form-control" value="3"', false);
+
+        // Submitting end_period < start_period returns a clear Indonesian validation message
+        $this->actingAs($teacher)
+            ->post(route('guru.journals.store'), [
+                'schedule_id' => $schedule->id,
+                'classroom_id' => $classroom->id,
+                'subject_id' => $subject->id,
+                'date' => '2026-12-16',
+                'start_period' => 3,
+                'end_period' => 2,
+                'topic' => 'Materi Uji',
+                'learning_activities' => 'Kegiatan Uji',
+                'submit_action' => 'submitted',
+            ])
+            ->assertSessionHasErrors([
+                'end_period' => 'Jam Selesai (jam pelajaran terakhir) tidak boleh lebih kecil dari Jam Mulai (minimal jam ke-3).',
+            ]);
+    }
 }

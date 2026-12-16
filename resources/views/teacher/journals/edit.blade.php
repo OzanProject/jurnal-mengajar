@@ -45,13 +45,24 @@
                                 <label class="form-label fw-semibold">Pertemuan Ke-</label>
                                 <input type="number" name="meeting_number" min="1" max="200" class="form-control" value="{{ old('meeting_number', $journal->meeting_number) }}">
                             </div>
+                            @php
+                                $editStartPeriod = max(1, (int) old('start_period', $journal->start_period));
+                                $editEndPeriod = max($editStartPeriod, (int) old('end_period', $journal->end_period));
+                            @endphp
                             <div class="col-6 col-md-3">
                                 <label class="form-label fw-semibold">Jam Mulai</label>
-                                <input type="number" name="start_period" min="1" max="20" class="form-control" value="{{ old('start_period', $journal->start_period) }}" required>
+                                <input type="number" name="start_period" id="editStartPeriodInput" min="1" max="20" class="form-control" value="{{ $editStartPeriod }}" required>
                             </div>
                             <div class="col-6 col-md-3">
                                 <label class="form-label fw-semibold">Jam Selesai</label>
-                                <input type="number" name="end_period" min="1" max="20" class="form-control" value="{{ old('end_period', $journal->end_period) }}" required>
+                                <input type="number" name="end_period" id="editEndPeriodInput" min="{{ $editStartPeriod }}" max="20" class="form-control" value="{{ $editEndPeriod }}" required>
+                            </div>
+                            <div class="col-12">
+                                <small class="text-muted">
+                                    <i class="bi bi-clock me-1"></i>
+                                    Rentang jam: <strong id="editPeriodRangeSummary">Jam ke-{{ $editStartPeriod }}{{ $editEndPeriod > $editStartPeriod ? ' s/d '.$editEndPeriod : '' }} ({{ $editEndPeriod - $editStartPeriod + 1 }} JP)</strong>
+                                    — isi <em>Jam Selesai</em> dengan nomor jam pelajaran terakhir.
+                                </small>
                             </div>
                         </div>
 
@@ -134,4 +145,42 @@
             </div>
         </div>
     </form>
+@stop
+
+@section('js')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const startInput = document.getElementById('editStartPeriodInput');
+    const endInput = document.getElementById('editEndPeriodInput');
+    const summaryEl = document.getElementById('editPeriodRangeSummary');
+
+    function syncEditPeriods(clampEnd = true) {
+        if (!startInput || !endInput) return;
+
+        let startVal = parseInt(startInput.value, 10);
+        if (Number.isNaN(startVal) || startVal < 1) startVal = 1;
+        endInput.min = String(startVal);
+
+        let endVal = parseInt(endInput.value, 10);
+        if (clampEnd && (Number.isNaN(endVal) || endVal < startVal)) {
+            endVal = startVal;
+            endInput.value = String(endVal);
+        }
+
+        if (summaryEl && !Number.isNaN(endVal) && endVal >= startVal) {
+            const jp = endVal - startVal + 1;
+            const rangeText = endVal > startVal ? `Jam ke-${startVal} s/d ${endVal}` : `Jam ke-${startVal}`;
+            summaryEl.textContent = `${rangeText} (${jp} JP)`;
+        }
+    }
+
+    if (startInput && endInput) {
+        startInput.addEventListener('input', () => syncEditPeriods(true));
+        startInput.addEventListener('change', () => syncEditPeriods(true));
+        endInput.addEventListener('change', () => syncEditPeriods(true));
+        endInput.addEventListener('input', () => syncEditPeriods(false));
+        syncEditPeriods(true);
+    }
+});
+</script>
 @stop
